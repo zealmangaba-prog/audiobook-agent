@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Bytecode, caches, and test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated audiobook assets and job state
+output/*
+!output/.gitkeep
+*.mp3
+
+# Patch backups, logs, and temp files
+*.bak
+*.tmp
+*.log
+
+# macOS and editors
+.DS_Store
+.AppleDouble
+._*
+.vscode/
+.idea/
