@@ -1,0 +1,48 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Git and CI metadata
+.git
+.gitignore
+.github
+
+# Local virtual environments and Python caches
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Tests, dev dependencies, and docs (excluded from runtime image)
+tests
+pytest.ini
+requirements-dev.txt
+README.md
+docs
+
+# Generated audio, cached job state, and temporary files
+output
+*.mp3
+*.bak
+*.tmp
+*.log
+
+# macOS and editor metadata
+.DS_Store
+.AppleDouble
+._*
+.vscode
+.idea
+
+# Docker files
+Dockerfile
+.dockerignore
+docker-compose*.yml
