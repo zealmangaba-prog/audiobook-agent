@@ -40,7 +40,7 @@ To keep peak memory usage roughly flat regardless of chapter length, both synthe
 | `GEMINI_CHUNK_PAUSE` | `0.75` | `0.75` | Delay (seconds) between scriptwriter calls |
 | `GEMINI_MAX_ATTEMPTS` | `2` | `2` | Retries per model before falling back |
 | `MAX_UPLOAD_MB` | `10` | `10` | Maximum uploaded file size |
-| `MAX_TEXT_WORDS` | `15000` | `5000` | Keeps Free-tier demo jobs responsive |
+| `MAX_TEXT_WORDS` | `10000` | `5000` | Keeps Free-tier demo jobs responsive |
 | `MAX_TEXT_CHARS` | `90000` | `30000` | Caps input text length |
 | `MAX_EXTRACTED_CHARS` | `90000` | `30000` | Stops PDF/EPUB/DOCX parsing early |
 | `MAX_PDF_PAGES` | `60` | `30`–`40` | Bounds PDF CPU parsing time |
