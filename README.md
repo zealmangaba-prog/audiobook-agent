@@ -1,4 +1,5 @@
 # Agentic Audiobook Studio (v1.0)
+![CI](https://github.com/zealmangaba-prog/audiobook-agent/actions/workflows/ci.yml/badge.svg)
 
 ## Live Demo
 
@@ -9,6 +10,7 @@
 > **Note on the Free tier:** Hosted on Render Free (`0.1 CPU`, `512 MB RAM`, `$0 / month`). Services typically spin down after ~15 minutes of inactivity, so the first request after a break may take ~30–60 seconds to wake up. Generated MP3 and timing files live on ephemeral container disk (`/app/output`)—download anything you want to keep right after rendering.
 
 ## Features
+- **Zero-friction Paste Text modal** with an optional title, live word/character counter (`5,000` words / `30,000` chars), and a one-click **Load Sample Story** button so visitors without a file handy can test immediately.
 
 - **Chat-directed studio UI** supporting `.txt`, `.pdf`, `.epub`, and `.docx` uploads across **Auto**, **Read-Along (Free)**, and **Multi-Voice Cast** modes.
 - **Word-by-word synced read-along** using `edge-tts` `WordBoundary` timing events and interactive playback controls.
@@ -46,6 +48,8 @@ To keep peak memory usage roughly flat regardless of chapter length, both synthe
 | `MAX_PDF_PAGES` | `60` | `30`–`40` | Bounds PDF CPU parsing time |
 
 ## Deployment & Testing
+
+- **Test suite:** **52 automated `pytest` tests** — 42 backend, ingestion-guardrail, and chat-command tests; 4 offline `ffmpeg`/`ffprobe` stitching regression tests in `tests/test_audio_stitching.py`; and 6 Paste Text modal tests in `tests/test_paste_modal.py` (4 Python/FastAPI HTML, DOM ID, CSS, and route checks, plus 2 Node.js syntax and mocked-DOM behavior checks). Locally, the 2 Node.js checks are skipped if `node` is not installed; GitHub Actions CI installs both `ffmpeg` and Node.js to execute all 52 tests.
 
 - **Container:** Built from `Dockerfile` with `ffmpeg`, non-root `appuser` execution, and `--workers 1` (keeping in-memory job status consistent across `/generate`, `/chat`, and `/status/{job_id}`).
 - **Render setup:** GitHub-connected Docker Web Service with **Health Check Path** set to `/health` (Render injects `PORT` automatically).
