@@ -1019,7 +1019,218 @@
         color: #3b2f21;
         border-color: #c8b288;
       }
-    </style>
+    
+      /* Paste Text button & modal */
+      .paste-btn {
+        width: auto;
+        min-width: auto;
+        padding: 0 10px;
+        gap: 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .paste-btn svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+      .paste-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1200;
+        background: rgba(8, 12, 20, 0.72);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .paste-modal-backdrop.hidden {
+        display: none;
+      }
+      .paste-modal-card {
+        width: min(640px, 100%);
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #161d29;
+        color: #f1f5f9;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 14px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+        padding: 20px;
+        box-sizing: border-box;
+        font-family: inherit;
+      }
+      .paste-modal-backdrop.is-light .paste-modal-card {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: rgba(15, 23, 42, 0.14);
+        box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+      }
+      .paste-modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .paste-modal-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .paste-modal-sub {
+        margin: 4px 0 0;
+        font-size: 12.5px;
+        color: #94a3b8;
+      }
+      .paste-modal-backdrop.is-light .paste-modal-sub {
+        color: #64748b;
+      }
+      .paste-modal-close {
+        background: transparent;
+        border: none;
+        color: inherit;
+        opacity: 0.7;
+        font-size: 22px;
+        line-height: 1;
+        padding: 2px 6px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .paste-modal-close:hover {
+        opacity: 1;
+        background: rgba(148, 163, 184, 0.16);
+      }
+      .paste-field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 5px;
+        opacity: 0.85;
+      }
+      .paste-title-input,
+      .paste-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        background: #0d121b;
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 9px;
+        padding: 10px 12px;
+        font-family: inherit;
+        font-size: 13.5px;
+        outline: none;
+        transition: border-color 0.15s ease;
+      }
+      .paste-modal-backdrop.is-light .paste-title-input,
+      .paste-modal-backdrop.is-light .paste-textarea {
+        background: #f8fafc;
+        color: #0f172a;
+        border-color: #cbd5e1;
+      }
+      .paste-title-input:focus,
+      .paste-textarea:focus {
+        border-color: #f59e0b;
+      }
+      .paste-title-input {
+        margin-bottom: 12px;
+      }
+      .paste-textarea {
+        min-height: 210px;
+        max-height: 46vh;
+        resize: vertical;
+        line-height: 1.5;
+      }
+      .paste-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+      .paste-modal-backdrop.is-light .paste-meta-row {
+        color: #64748b;
+      }
+      .paste-meta-row.is-over {
+        color: #f87171;
+        font-weight: 600;
+      }
+      .paste-modal-backdrop.is-light .paste-meta-row.is-over {
+        color: #dc2626;
+      }
+      .paste-error {
+        margin-top: 8px;
+        font-size: 12.5px;
+        color: #f87171;
+      }
+      .paste-modal-backdrop.is-light .paste-error {
+        color: #dc2626;
+      }
+      .paste-error.hidden {
+        display: none;
+      }
+      .paste-modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .paste-actions-left,
+      .paste-actions-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .paste-action-btn {
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        background: transparent;
+        color: inherit;
+        transition: opacity 0.15s ease, background 0.15s ease;
+      }
+      .paste-action-btn:hover:not(:disabled) {
+        background: rgba(148, 163, 184, 0.14);
+      }
+      .paste-action-btn.primary {
+        background: #f59e0b;
+        border-color: #f59e0b;
+        color: #111827;
+      }
+      .paste-action-btn.primary:hover:not(:disabled) {
+        opacity: 0.92;
+        background: #f59e0b;
+      }
+      .paste-action-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      @media (max-width: 480px) {
+        .paste-btn {
+          padding: 0 8px;
+        }
+        .paste-btn-label {
+          display: none;
+        }
+      }
+</style>
   </head>
   <body>
     <div class="app-shell">
@@ -1098,6 +1309,7 @@
                 <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
               </svg>
             </button>
+            <button id="pasteBtn" type="button" class="icon-btn paste-btn" title="Paste text directly" aria-label="Paste text directly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="4" rx="1"></rect><path d="M9 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h4"></path></svg><span class="paste-btn-label">Paste</span></button>
             <input id="fileInput" type="file" accept=".txt,.pdf,.epub,.docx" hidden />
             <textarea
               id="chatInput"
@@ -2097,5 +2309,196 @@
         document.documentElement.dataset.readerTheme === "sepia" ? "sepia" : "auto"
       );
     </script>
-  </body>
+  
+    <div id="pasteModal" class="paste-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pasteModalTitle">
+      <div class="paste-modal-card">
+        <div class="paste-modal-header">
+          <div>
+            <h2 id="pasteModalTitle" class="paste-modal-title">Paste Text to Narrate</h2>
+            <p class="paste-modal-sub">No file handy? Paste a chapter, article, or notes — or load a quick sample below. After attaching, pick a mode and click Send.</p>
+          </div>
+          <button id="pasteCloseBtn" type="button" class="paste-modal-close" aria-label="Close paste dialog">×</button>
+        </div>
+
+        <label class="paste-field-label" for="pasteTitleInput">Title (optional)</label>
+        <input id="pasteTitleInput" class="paste-title-input" type="text" maxlength="80" placeholder="e.g. Chapter 1 or Study Notes" />
+
+        <label class="paste-field-label" for="pasteTextarea">Text content</label>
+        <textarea id="pasteTextarea" class="paste-textarea" placeholder="Paste your story, chapter, or study notes here…"></textarea>
+
+        <div id="pasteMetaRow" class="paste-meta-row">
+          <span id="pasteCounts">0 / 5,000 words · 0 / 30,000 chars</span>
+          <span id="pasteLimitHint">Cmd/Ctrl + Enter to attach</span>
+        </div>
+        <div id="pasteError" class="paste-error hidden" role="alert"></div>
+
+        <div class="paste-modal-actions">
+          <div class="paste-actions-left">
+            <button id="pasteSampleBtn" type="button" class="paste-action-btn">Load Sample Story</button>
+            <button id="pasteClearBtn" type="button" class="paste-action-btn">Clear</button>
+          </div>
+          <div class="paste-actions-right">
+            <button id="pasteCancelBtn" type="button" class="paste-action-btn">Cancel</button>
+            <button id="pasteSubmitBtn" type="button" class="paste-action-btn primary" disabled>Attach Text</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const DEMO_MAX_WORDS = 5000;
+        const DEMO_MAX_CHARS = 30000;
+        const SAMPLE_TITLE = "The Brass Envelope";
+        const SAMPLE_TEXT = [
+          "Rain tapped steadily against the station window as the last commuter train pulled away. Maya tucked a folded brass-stamped envelope into her coat pocket and stepped beside the flickering departure board.",
+          "\"Tell me you checked the address before we left,\" Devon said, glancing back down the empty platform.",
+          "\"Twice,\" Maya replied with a quiet smile. \"Door seven, above the old bookshop. If the note is real, we have less than an hour before they lock the archive.\"",
+          "Devon exhaled, adjusting the strap of his satchel. \"Then let's stop talking and walk faster.\""
+        ].join("\n\n");
+
+        const pasteBtn = document.getElementById("pasteBtn");
+        const modal = document.getElementById("pasteModal");
+        const closeBtn = document.getElementById("pasteCloseBtn");
+        const cancelBtn = document.getElementById("pasteCancelBtn");
+        const sampleBtn = document.getElementById("pasteSampleBtn");
+        const clearBtn = document.getElementById("pasteClearBtn");
+        const submitBtn = document.getElementById("pasteSubmitBtn");
+        const titleInput = document.getElementById("pasteTitleInput");
+        const textarea = document.getElementById("pasteTextarea");
+        const metaRow = document.getElementById("pasteMetaRow");
+        const countsEl = document.getElementById("pasteCounts");
+        const limitHint = document.getElementById("pasteLimitHint");
+        const errorEl = document.getElementById("pasteError");
+        const fileInput = document.getElementById("fileInput");
+        const attachmentPreview = document.getElementById("attachmentPreview");
+
+        if (!pasteBtn || !modal || !fileInput) return;
+
+        function parseOpaqueRgb(colorStr) {
+          const m = (colorStr || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+          if (!m) return null;
+          if (m[4] !== undefined && Number(m[4]) === 0) return null;
+          return [Number(m[1]), Number(m[2]), Number(m[3])];
+        }
+
+        function syncTheme() {
+          const dock = document.querySelector(".composer-dock");
+          const rgb =
+            (dock && parseOpaqueRgb(getComputedStyle(dock).backgroundColor)) ||
+            parseOpaqueRgb(getComputedStyle(document.body).backgroundColor) ||
+            parseOpaqueRgb(getComputedStyle(document.documentElement).backgroundColor);
+          if (!rgb) return;
+          const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+          modal.classList.toggle("is-light", lum > 0.6);
+        }
+
+        function updateCounts() {
+          const raw = textarea.value;
+          const trimmed = raw.trim();
+          const words = trimmed ? trimmed.split(/\s+/).length : 0;
+          const chars = raw.length;
+          const overLimit = words > DEMO_MAX_WORDS || chars > DEMO_MAX_CHARS;
+
+          countsEl.textContent =
+            words.toLocaleString() + " / " + DEMO_MAX_WORDS.toLocaleString() + " words · " +
+            chars.toLocaleString() + " / " + DEMO_MAX_CHARS.toLocaleString() + " chars";
+          metaRow.classList.toggle("is-over", overLimit);
+          limitHint.textContent = overLimit
+            ? "Over demo cap (may be rejected by server)"
+            : "Cmd/Ctrl + Enter to attach";
+          submitBtn.disabled = words === 0;
+          errorEl.classList.add("hidden");
+          errorEl.textContent = "";
+        }
+
+        function openModal() {
+          syncTheme();
+          updateCounts();
+          modal.classList.remove("hidden");
+          setTimeout(() => textarea.focus(), 0);
+        }
+
+        function closeModal() {
+          modal.classList.add("hidden");
+          pasteBtn.focus();
+        }
+
+        function toSafeFilename(rawTitle) {
+          const slug = (rawTitle || "")
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 60);
+          return (slug || "pasted-chapter") + ".txt";
+        }
+
+        function attachPastedText() {
+          const text = textarea.value.trim();
+          if (!text) return;
+
+          if (typeof DataTransfer === "undefined") {
+            errorEl.textContent = "Your browser does not support virtual file attachment. Please upload a .txt file instead.";
+            errorEl.classList.remove("hidden");
+            return;
+          }
+
+          const filename = toSafeFilename(titleInput.value);
+          const file = new File([text], filename, { type: "text/plain" });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInput.files = dt.files;
+          fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+          if (attachmentPreview && attachmentPreview.classList.contains("hidden")) {
+            errorEl.textContent = "Could not attach the pasted text. Try refreshing or uploading a .txt file.";
+            errorEl.classList.remove("hidden");
+            return;
+          }
+
+          modal.classList.add("hidden");
+          const sendBtn = document.getElementById("sendBtn");
+          if (sendBtn) sendBtn.focus();
+        }
+
+        pasteBtn.addEventListener("click", openModal);
+        closeBtn.addEventListener("click", closeModal);
+        cancelBtn.addEventListener("click", closeModal);
+        sampleBtn.addEventListener("click", () => {
+          if (!titleInput.value.trim()) titleInput.value = SAMPLE_TITLE;
+          textarea.value = SAMPLE_TEXT;
+          updateCounts();
+          textarea.focus();
+        });
+        clearBtn.addEventListener("click", () => {
+          titleInput.value = "";
+          textarea.value = "";
+          updateCounts();
+          textarea.focus();
+        });
+        submitBtn.addEventListener("click", attachPastedText);
+        textarea.addEventListener("input", updateCounts);
+        textarea.addEventListener("keydown", (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !submitBtn.disabled) {
+            e.preventDefault();
+            attachPastedText();
+          }
+        });
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+            closeModal();
+          }
+        });
+
+        const observer = new MutationObserver(syncTheme);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+        observer.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme"] });
+        syncTheme();
+      })();
+    </script>
+</body>
 </html>
