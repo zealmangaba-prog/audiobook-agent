@@ -2,6 +2,8 @@ import asyncio
 import json
 import random
 import re
+import os
+import subprocess
 import shutil
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +24,7 @@ TARGET_SAMPLE_RATE = 24000
 TARGET_CHANNELS = 1
 TARGET_SAMPLE_WIDTH = 2  # 16-bit PCM
 MP3_BITRATE = "128k"
+BYTES_PER_MS = (TARGET_SAMPLE_RATE * TARGET_CHANNELS * TARGET_SAMPLE_WIDTH) // 1000
 
 # Pacing & smoothing defaults (milliseconds)
 INTRO_SILENCE_MS = 250
@@ -402,6 +405,53 @@ async def _generate_all_clips(
 # Stitching & export (MP3 + optional timing.json)
 # ---------------------------------------------------------------------------
 
+def _encode_pcm_to_mp3(
+    pcm_path: str,
+    output_path: str,
+    bitrate: str = MP3_BITRATE,
+    gain: Optional[float] = None,
+    tags: Optional[Dict[str, str]] = None,
+) -> None:
+    """Encodes a raw s16le PCM file on disk directly to MP3 using ffmpeg."""
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "s16le",
+        "-ar",
+        str(TARGET_SAMPLE_RATE),
+        "-ac",
+        str(TARGET_CHANNELS),
+        "-i",
+        pcm_path,
+        "-vn",
+    ]
+    if gain is not None:
+        cmd.extend(["-af", f"volume={gain:.6f}"])
+    cmd.extend(["-c:a", "libmp3lame", "-b:a", bitrate, "-f", "mp3"])
+    if tags:
+        for key, value in tags.items():
+            cmd.extend(["-metadata", f"{key}={value}"])
+    cmd.append(output_path)
+
+    try:
+        subprocess.run(
+            cmd,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("ffmpeg encoding timed out after 600s.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise RuntimeError(f"ffmpeg encoding failed: {detail}") from exc
+
+
 def _stitch_clips(
     clip_results: List[SynthesizedClip],
     output_path: Path,
@@ -409,96 +459,118 @@ def _stitch_clips(
     narrator_voice: str,
     timing_output_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Combines normalized PCM audio segments, shifts word timings, and exports MP3."""
-    segments: List[AudioSegment] = [_make_silence(INTRO_SILENCE_MS)]
+    """Streams normalized PCM clips to disk, shifts word timings, and encodes MP3 via ffmpeg."""
     valid_clips = [item for item in clip_results if item.clip_path is not None]
-
     if not valid_clips:
         raise ValueError("No speakable audio clips were generated from the script.")
 
     paragraphs: List[Dict[str, Any]] = []
     offset_ms = INTRO_SILENCE_MS
     total_spoken_words = 0
+    total_pcm_bytes = 0
+    peak_amp = 0
     last_pos = len(valid_clips) - 1
 
-    for pos, item in enumerate(valid_clips):
-        clip = (
-            AudioSegment.from_file(str(item.clip_path), format="mp3")
-            .set_frame_rate(TARGET_SAMPLE_RATE)
-            .set_channels(TARGET_CHANNELS)
-            .set_sample_width(TARGET_SAMPLE_WIDTH)
-        )
-        clip_len_ms = len(clip)
+    fd, pcm_path = tempfile.mkstemp(prefix="multivoice_", suffix=".pcm")
+    os.close(fd)
+    try:
+        with open(pcm_path, "wb") as pcm_file:
+            if INTRO_SILENCE_MS > 0:
+                intro_bytes = b"\x00" * (INTRO_SILENCE_MS * BYTES_PER_MS)
+                pcm_file.write(intro_bytes)
+                total_pcm_bytes += len(intro_bytes)
 
-        # Tiny fade prevents audible clicks without changing clip length
-        if clip_len_ms > FADE_MS * 3:
-            clip = clip.fade_in(FADE_MS).fade_out(FADE_MS)
+            for pos, item in enumerate(valid_clips):
+                clip = (
+                    AudioSegment.from_file(str(item.clip_path), format="mp3")
+                    .set_frame_rate(TARGET_SAMPLE_RATE)
+                    .set_channels(TARGET_CHANNELS)
+                    .set_sample_width(TARGET_SAMPLE_WIDTH)
+                )
+                clip_len_ms = len(clip)
 
-        if timing_output_path is not None:
-            aligned_tokens = align_tokens_with_events(
-                item.text, item.word_events, clip_len_ms
-            )
-            shifted_tokens: List[Dict[str, Any]] = []
-            for tok in aligned_tokens:
-                if tok["spoken"] and tok["start_ms"] >= 0:
-                    total_spoken_words += 1
-                    shifted_tokens.append(
+                # Tiny fade prevents audible clicks without changing clip length
+                if clip_len_ms > FADE_MS * 3:
+                    clip = clip.fade_in(FADE_MS).fade_out(FADE_MS)
+
+                if timing_output_path is not None:
+                    aligned_tokens = align_tokens_with_events(
+                        item.text, item.word_events, clip_len_ms
+                    )
+                    shifted_tokens: List[Dict[str, Any]] = []
+                    for tok in aligned_tokens:
+                        if tok["spoken"] and tok["start_ms"] >= 0:
+                            total_spoken_words += 1
+                            shifted_tokens.append(
+                                {
+                                    "t": tok["text"],
+                                    "s": tok["start_ms"] + offset_ms,
+                                    "e": tok["end_ms"] + offset_ms,
+                                }
+                            )
+                        else:
+                            shifted_tokens.append({"t": tok["text"]})
+
+                    paragraphs.append(
                         {
-                            "t": tok["text"],
-                            "s": tok["start_ms"] + offset_ms,
-                            "e": tok["end_ms"] + offset_ms,
+                            "index": pos,
+                            "speaker": item.speaker,
+                            "voice": item.voice_id,
+                            "emotion": item.emotion,
+                            "tokens": shifted_tokens,
                         }
                     )
-                else:
-                    shifted_tokens.append({"t": tok["text"]})
 
-            paragraphs.append(
-                {
-                    "index": pos,
-                    "speaker": item.speaker,
-                    "voice": item.voice_id,
-                    "emotion": item.emotion,
-                    "tokens": shifted_tokens,
-                }
-            )
+                seg_pcm = clip.raw_data
+                if seg_pcm:
+                    peak_amp = max(peak_amp, clip.max)
+                    pcm_file.write(seg_pcm)
+                    total_pcm_bytes += len(seg_pcm)
+                offset_ms += clip_len_ms
 
-        segments.append(clip)
-        offset_ms += clip_len_ms
+                if pos < last_pos and item.pause_ms > 0:
+                    pause_bytes = b"\x00" * (item.pause_ms * BYTES_PER_MS)
+                    pcm_file.write(pause_bytes)
+                    total_pcm_bytes += len(pause_bytes)
+                    offset_ms += item.pause_ms
+                elif pos == last_pos:
+                    outro_ms = max(item.pause_ms, OUTRO_SILENCE_MS)
+                    if outro_ms > 0:
+                        outro_bytes = b"\x00" * (outro_ms * BYTES_PER_MS)
+                        pcm_file.write(outro_bytes)
+                        total_pcm_bytes += len(outro_bytes)
 
-        if pos < last_pos and item.pause_ms > 0:
-            segments.append(_make_silence(item.pause_ms))
-            offset_ms += item.pause_ms
-        elif pos == last_pos:
-            segments.append(_make_silence(max(item.pause_ms, OUTRO_SILENCE_MS)))
+        if not total_pcm_bytes:
+            raise ValueError("No speakable audio clips were generated from the script.")
 
-    # Linear-time byte join (avoids repeated buffer reallocation on long chapters)
-    raw_pcm = b"".join(seg.raw_data for seg in segments)
-    combined = AudioSegment(
-        data=raw_pcm,
-        sample_width=TARGET_SAMPLE_WIDTH,
-        frame_rate=TARGET_SAMPLE_RATE,
-        channels=TARGET_CHANNELS,
-    )
+        # Match pydub normalize(..., headroom=1.0) in a single ffmpeg pass
+        gain: Optional[float] = None
+        if peak_amp > 0:
+            max_possible = float(1 << (8 * TARGET_SAMPLE_WIDTH - 1))
+            target_peak = max_possible * (10.0 ** (-1.0 / 20.0))
+            gain = target_peak / float(peak_amp)
 
-    combined = normalize(combined, headroom=1.0)
-    clean_title = chapter_title.strip() or "Untitled Chapter"
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    combined.export(
-        str(output_path),
-        format="mp3",
-        bitrate=MP3_BITRATE,
-        tags={
-            "title": clean_title,
-            "artist": "Agentic Audiobook Studio",
-        },
-    )
+        clean_title = chapter_title.strip() or "Untitled Chapter"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        _encode_pcm_to_mp3(
+            pcm_path,
+            str(output_path),
+            bitrate=MP3_BITRATE,
+            gain=gain,
+            tags={
+                "title": clean_title,
+                "artist": "Agentic Audiobook Studio",
+            },
+        )
+    finally:
+        if os.path.exists(pcm_path):
+            os.remove(pcm_path)
 
     timing_payload: Dict[str, Any] = {
         "title": clean_title,
         "voice": narrator_voice,
         "mode": "multivoice",
-        "duration_ms": len(combined),
+        "duration_ms": total_pcm_bytes // BYTES_PER_MS,
         "paragraph_count": len(paragraphs),
         "word_count": total_spoken_words,
         "paragraphs": paragraphs,

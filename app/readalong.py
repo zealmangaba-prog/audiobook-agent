@@ -1,4 +1,7 @@
 import asyncio
+import os
+import subprocess
+import tempfile
 import io
 import json
 import random
@@ -23,6 +26,49 @@ TARGET_SAMPLE_RATE = 24000
 TARGET_CHANNELS = 1
 TARGET_SAMPLE_WIDTH = 2  # 16-bit PCM
 BYTES_PER_MS = (TARGET_SAMPLE_RATE * TARGET_CHANNELS * TARGET_SAMPLE_WIDTH) // 1000
+
+def encode_pcm_to_mp3(
+    pcm_path: str,
+    output_path: str,
+    bitrate: str = "64k",
+    sample_rate: int = TARGET_SAMPLE_RATE,
+    channels: int = TARGET_CHANNELS,
+) -> None:
+    """Encodes a raw s16le PCM file on disk directly to MP3 using ffmpeg."""
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "s16le",
+        "-ar",
+        str(sample_rate),
+        "-ac",
+        str(channels),
+        "-i",
+        pcm_path,
+        "-vn",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        bitrate,
+        output_path,
+    ]
+    try:
+        subprocess.run(
+            cmd,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("ffmpeg encoding timed out after 300s.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise RuntimeError(f"ffmpeg encoding failed: {detail}") from exc
 
 
 def _norm(text: str) -> str:
@@ -268,77 +314,70 @@ async def synthesize_readalong_chapter(
     if not chunks:
         raise ValueError("No speakable text found in the uploaded file.")
 
-    pcm_chunks: List[bytes] = []
     total_pcm_bytes = 0
     paragraphs: List[Dict[str, Any]] = []
     offset_ms = 0
     total_spoken_words = 0
 
-    for idx, chunk in enumerate(chunks):
-        segment, events = await synthesize_chunk_with_words(chunk["text"], voice)
-        segment = (
-            segment.set_frame_rate(TARGET_SAMPLE_RATE)
-            .set_channels(TARGET_CHANNELS)
-            .set_sample_width(TARGET_SAMPLE_WIDTH)
-        )
-        seg_len_ms = len(segment)
-        aligned_tokens = align_tokens_with_events(chunk["text"], events, seg_len_ms)
+    fd, pcm_path = tempfile.mkstemp(prefix="readalong_", suffix=".pcm")
+    os.close(fd)
+    try:
+        with open(pcm_path, "wb") as pcm_file:
+            for idx, chunk in enumerate(chunks):
+                segment, events = await synthesize_chunk_with_words(chunk["text"], voice)
+                segment = (
+                    segment.set_frame_rate(TARGET_SAMPLE_RATE)
+                    .set_channels(TARGET_CHANNELS)
+                    .set_sample_width(TARGET_SAMPLE_WIDTH)
+                )
+                seg_len_ms = len(segment)
+                aligned_tokens = align_tokens_with_events(chunk["text"], events, seg_len_ms)
 
-        shifted_tokens: List[Dict[str, Any]] = []
-        for tok in aligned_tokens:
-            if tok["spoken"] and tok["start_ms"] >= 0:
-                total_spoken_words += 1
-                shifted_tokens.append(
+                shifted_tokens: List[Dict[str, Any]] = []
+                for tok in aligned_tokens:
+                    if tok["spoken"] and tok["start_ms"] >= 0:
+                        total_spoken_words += 1
+                        shifted_tokens.append(
+                            {
+                                "t": tok["text"],
+                                "s": tok["start_ms"] + offset_ms,
+                                "e": tok["end_ms"] + offset_ms,
+                            }
+                        )
+                    else:
+                        shifted_tokens.append({"t": tok["text"]})
+
+                paragraphs.append(
                     {
-                        "t": tok["text"],
-                        "s": tok["start_ms"] + offset_ms,
-                        "e": tok["end_ms"] + offset_ms,
+                        "index": idx,
+                        "speaker": "Narrator",
+                        "voice": voice,
+                        "tokens": shifted_tokens,
                     }
                 )
-            else:
-                shifted_tokens.append({"t": tok["text"]})
 
-        paragraphs.append(
-            {
-                "index": idx,
-                "speaker": "Narrator",
-                "voice": voice,
-                "tokens": shifted_tokens,
-            }
-        )
+                pause_ms = chunk["pause_after_ms"] if idx < len(chunks) - 1 else 0
+                seg_pcm = segment.raw_data
+                pcm_file.write(seg_pcm)
+                total_pcm_bytes += len(seg_pcm)
+                if pause_ms > 0:
+                    silence_pcm = b"\x00" * (pause_ms * BYTES_PER_MS)
+                    pcm_file.write(silence_pcm)
+                    total_pcm_bytes += len(silence_pcm)
+                offset_ms = total_pcm_bytes // BYTES_PER_MS
 
-        pause_ms = chunk["pause_after_ms"] if idx < len(chunks) - 1 else 0
-        seg_pcm = segment.raw_data
-        pcm_chunks.append(seg_pcm)
-        total_pcm_bytes += len(seg_pcm)
-        if pause_ms > 0:
-            silence_pcm = (
-                AudioSegment.silent(duration=pause_ms, frame_rate=TARGET_SAMPLE_RATE)
-                .set_channels(TARGET_CHANNELS)
-                .set_sample_width(TARGET_SAMPLE_WIDTH)
-                .raw_data
-            )
-            pcm_chunks.append(silence_pcm)
-            total_pcm_bytes += len(silence_pcm)
-        offset_ms = total_pcm_bytes // BYTES_PER_MS
+                if on_progress is not None:
+                    on_progress(idx + 1, len(chunks))
 
-        if on_progress is not None:
-            on_progress(idx + 1, len(chunks))
+                await asyncio.sleep(0.05)
 
-        await asyncio.sleep(0.05)
+        if not total_pcm_bytes:
+            raise ValueError("No audio samples were generated from the uploaded file.")
 
-    if not total_pcm_bytes:
-        raise ValueError("No audio samples were generated from the uploaded file.")
-
-    raw_pcm = b"".join(pcm_chunks)
-    pcm_chunks.clear()
-    combined = AudioSegment(
-        data=raw_pcm,
-        sample_width=TARGET_SAMPLE_WIDTH,
-        frame_rate=TARGET_SAMPLE_RATE,
-        channels=TARGET_CHANNELS,
-    )
-    combined.export(str(audio_out_path), format="mp3", bitrate="64k")
+        encode_pcm_to_mp3(pcm_path, str(audio_out_path), bitrate="64k")
+    finally:
+        if os.path.exists(pcm_path):
+            os.remove(pcm_path)
 
     timing_payload: Dict[str, Any] = {
         "title": title,
