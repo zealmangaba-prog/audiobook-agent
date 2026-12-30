@@ -382,7 +382,7 @@ async def synthesize_readalong_chapter(
     timing_payload: Dict[str, Any] = {
         "title": title,
         "voice": voice,
-        "duration_ms": len(combined),
+        "duration_ms": total_pcm_bytes // BYTES_PER_MS,
         "paragraph_count": len(paragraphs),
         "word_count": total_spoken_words,
         "paragraphs": paragraphs,
