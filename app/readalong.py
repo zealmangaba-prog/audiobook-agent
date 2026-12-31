@@ -8,9 +8,9 @@ import random
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-
 import edge_tts
 from pydub import AudioSegment
+from .azure_tts import is_azure_provider, synthesize_azure_with_words_async
 
 WORD_CHAR_RE = re.compile(r"[A-Za-z0-9]")
 NORM_RE = re.compile(r"[^\w']")
@@ -132,31 +132,41 @@ async def synthesize_chunk_with_words(
 
     for attempt in range(max_retries):
         try:
-            communicate = edge_tts.Communicate(
-                text=text,
-                voice=voice,
-                boundary="WordBoundary",
-            )
             audio_bytes = bytearray()
             events: List[Dict[str, Any]] = []
 
-            async for chunk in communicate.stream():
-                chunk_type = chunk.get("type")
-                if chunk_type == "audio":
-                    audio_bytes.extend(chunk["data"])
-                elif chunk_type == "WordBoundary":
-                    start_ms = int(chunk["offset"]) // 10_000
-                    duration_ms = int(chunk["duration"]) // 10_000
-                    events.append(
-                        {
-                            "text": str(chunk.get("text", "")),
-                            "start_ms": start_ms,
-                            "end_ms": start_ms + duration_ms,
-                        }
-                    )
+            if is_azure_provider():
+                az_audio, events = await synthesize_azure_with_words_async(
+                    text=text,
+                    voice=voice,
+                    max_retries=1,
+                )
+                audio_bytes.extend(az_audio)
+
+            else:
+                communicate = edge_tts.Communicate(
+                    text=text,
+                    voice=voice,
+                    boundary="WordBoundary",
+                )
+                async for chunk in communicate.stream():
+                    chunk_type = chunk.get("type")
+                    if chunk_type == "audio":
+                        audio_bytes.extend(chunk["data"])
+                    elif chunk_type == "WordBoundary":
+                        start_ms = int(chunk["offset"]) // 10_000
+                        duration_ms = int(chunk["duration"]) // 10_000
+                        events.append(
+                            {
+                                "text": str(chunk.get("text", "")),
+                                "start_ms": start_ms,
+                                "end_ms": start_ms + duration_ms,
+                            }
+                        )
 
             if not audio_bytes:
-                raise RuntimeError("No audio bytes received from edge-tts.")
+                provider_label = "azure-tts" if is_azure_provider() else "edge-tts"
+                raise RuntimeError(f"No audio bytes received from {provider_label}.")
 
             segment = AudioSegment.from_file(io.BytesIO(bytes(audio_bytes)), format="mp3")
             return segment, events
@@ -166,7 +176,9 @@ async def synthesize_chunk_with_words(
                 delay = 1.2 * (2 ** attempt) + random.uniform(0.0, 0.5)
                 await asyncio.sleep(delay)
 
-    raise RuntimeError(f"edge-tts synthesis failed after {max_retries} attempts: {last_error}") from last_error
+    provider_label = "azure-tts" if is_azure_provider() else "edge-tts"
+    raise RuntimeError(f"{provider_label} synthesis failed after {max_retries} attempts: {last_error}") from last_error
+
 
 
 def _interpolate_range(

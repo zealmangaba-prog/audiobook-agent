@@ -5,7 +5,7 @@ import re
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-
+from .azure_tts import is_azure_provider, list_voices_azure_async
 import edge_tts
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -164,11 +164,18 @@ def _fallback_voices() -> List[Dict[str, str]]:
 
 
 async def _get_voices(locale_prefix: str = "en-") -> List[Dict[str, str]]:
-    if locale_prefix in _voice_cache and _voice_cache[locale_prefix]:
-        return _voice_cache[locale_prefix]
+    provider = "azure" if is_azure_provider() else "edge"
+    cache_key = locale_prefix if provider == "edge" else f"azure:{locale_prefix}"
+
+    if cache_key in _voice_cache and _voice_cache[cache_key]:
+        return _voice_cache[cache_key]
 
     try:
-        voices = await edge_tts.list_voices()
+        voices = (
+            await list_voices_azure_async()
+            if provider == "azure"
+            else await edge_tts.list_voices()
+        )
         filtered: List[Dict[str, str]] = []
         for v in voices:
             locale = v.get("Locale", "")
@@ -187,12 +194,13 @@ async def _get_voices(locale_prefix: str = "en-") -> List[Dict[str, str]]:
             )
         filtered.sort(key=lambda item: _locale_sort_key(item["locale"], item["id"]))
         if filtered:
-            _voice_cache[locale_prefix] = filtered
+            _voice_cache[cache_key] = filtered
             return filtered
     except Exception:
         pass
 
     return _fallback_voices()
+
 
 
 def process_readalong_job(job_id: str, raw_text: str, narrator_voice: str) -> None:

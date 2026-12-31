@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Coroutine, Dict, List, Optional, Tuple, TypeVar
-
+from .azure_tts import is_azure_provider, synthesize_azure_with_words_async
 import edge_tts
 from pydub import AudioSegment
 from pydub.effects import normalize
@@ -318,37 +318,51 @@ async def _synthesize_single_line(
     async with semaphore:
         for attempt in range(MAX_RETRIES + 1):
             try:
-                communicate = edge_tts.Communicate(
-                    text=text,
-                    voice=voice_id,
-                    rate=prosody.rate,
-                    pitch=prosody.pitch,
-                    volume=prosody.volume,
-                    boundary="WordBoundary",
-                )
                 audio_bytes = bytearray()
                 word_events: List[Dict[str, Any]] = []
 
-                async for chunk in communicate.stream():
-                    chunk_type = chunk.get("type")
-                    if chunk_type == "audio":
-                        audio_bytes.extend(chunk["data"])
-                    elif chunk_type == "WordBoundary":
-                        ev_text = str(chunk.get("text", ""))
-                        if not _norm(ev_text):
-                            continue
-                        start_ms = int(chunk["offset"]) // 10_000
-                        duration_ms = int(chunk["duration"]) // 10_000
-                        word_events.append(
-                            {
-                                "text": ev_text,
-                                "start_ms": start_ms,
-                                "end_ms": start_ms + duration_ms,
-                            }
-                        )
+                if is_azure_provider():
+                    az_audio, word_events = await synthesize_azure_with_words_async(
+                        text=text,
+                        voice=voice_id,
+                        rate=prosody.rate,
+                        pitch=prosody.pitch,
+                        volume=prosody.volume,
+                        max_retries=1,
+                    )
+                    audio_bytes.extend(az_audio)
+
+                else:
+                    communicate = edge_tts.Communicate(
+                        text=text,
+                        voice=voice_id,
+                        rate=prosody.rate,
+                        pitch=prosody.pitch,
+                        volume=prosody.volume,
+                        boundary="WordBoundary",
+                    )
+                    async for chunk in communicate.stream():
+                        chunk_type = chunk.get("type")
+                        if chunk_type == "audio":
+                            audio_bytes.extend(chunk["data"])
+                        elif chunk_type == "WordBoundary":
+                            ev_text = str(chunk.get("text", ""))
+                            if not _norm(ev_text):
+                                continue
+                            start_ms = int(chunk["offset"]) // 10_000
+                            duration_ms = int(chunk["duration"]) // 10_000
+                            word_events.append(
+                                {
+                                    "text": ev_text,
+                                    "start_ms": start_ms,
+                                    "end_ms": start_ms + duration_ms,
+                                }
+                            )
 
                 if not audio_bytes:
-                    raise ValueError("Edge-TTS returned empty audio bytes.")
+                    provider_label = "Azure TTS" if is_azure_provider() else "Edge-TTS"
+                    raise ValueError(f"{provider_label} returned empty audio bytes.")
+
 
                 clip_path.write_bytes(bytes(audio_bytes))
                 return SynthesizedClip(
